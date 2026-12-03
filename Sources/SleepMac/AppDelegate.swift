@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let idleGuard: IdleSleepGuard
     private var idleItem: NSMenuItem?
     private let darkGuard: DarkLidGuard
+    /// nil in `--ui-smoke-test`, so the test never hooks into the real system sleep.
+    private let sleepHook: SystemSleepHook?
     private var statusItem: NSStatusItem?
     private var sleepItem: NSMenuItem?
     private var timerItem: NSMenuItem?
@@ -31,12 +33,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
          sleepTimer: SleepTimer = SleepTimer(),
          lidGuard: LidSleepGuard = LidSleepGuard(),
          idleGuard: IdleSleepGuard = IdleSleepGuard(),
-         darkGuard: DarkLidGuard = DarkLidGuard()) {
+         darkGuard: DarkLidGuard = DarkLidGuard(),
+         sleepHook: SystemSleepHook? = SystemSleepHook()) {
         self.launchAtLogin = launchAtLogin
         self.sleepTimer = sleepTimer
         self.lidGuard = lidGuard
         self.idleGuard = idleGuard
         self.darkGuard = darkGuard
+        self.sleepHook = sleepHook
         super.init()
     }
 
@@ -59,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installLidGuard()
         idleGuard.onTrigger = { [weak self] in self?.forceSleepUnattended() }
         idleGuard.start()
+        installPreSleepCommands()
     }
 
     // MARK: - Menu bar item
@@ -283,6 +288,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A countdown left on screen would put the Mac back to sleep right after it is woken up.
         countdownController?.dismiss()
         startSleep(unattended: true)
+    }
+
+    // MARK: - Custom commands before macOS sleeps on its own
+
+    /// When macOS goes to sleep by itself (lid, idle sleep, Apple menu), the Sleep flow never runs,
+    /// so run the custom commands here and only then let the sleep go ahead.
+    private func installPreSleepCommands() {
+        guard let sleepHook else { return }
+        sleepHook.onWillSleep = { [weak self] allow in
+            // A Sleep started from this app has already run every command.
+            guard let self, !self.isBusy else { allow(); return }
+            let commands = PreSleepCommands.eligible(self.store.allCommands)
+            guard !commands.isEmpty else { allow(); return }
+            Log.sleep.notice("macOS is going to sleep: running \(commands.count, privacy: .public) custom command(s) first")
+            DispatchQueue.global(qos: .userInitiated).async {
+                let lines = PreSleepCommands.run(commands)
+                DispatchQueue.main.async {
+                    lines.forEach { Log.sleep.notice("\($0, privacy: .public)") }
+                    allow()
+                }
+            }
+        }
+        if !sleepHook.start() { Log.sleep.error("Could not register for system sleep notifications") }
     }
 
     // MARK: - Sleep timer

@@ -29,6 +29,8 @@ A timer started by Sleep Timer skips the **Sleep Anyway** question in step 5, si
 
 Custom commands are plain shell commands run with `/bin/zsh -c`. Tick *Run as administrator* to run one as root through the standard macOS password dialog.
 
+Custom commands also run when macOS puts the Mac to sleep by itself (closing the lid, idle sleep, Apple menu ▸ Sleep): the sleep waits for them, up to 15 seconds in total. Commands marked *Run as administrator* are left out there, since nobody may be at the Mac to type a password. They can run several times a night (macOS briefly wakes the Mac for maintenance), so write them to be harmless when there is nothing left to stop.
+
 ## Install
 
 Download `Sleep-Mac.dmg` from the GitHub Releases page (or build it, see below: `dist/Sleep-Mac.dmg`) and drag **Sleep Mac** to Applications. The app is signed ad hoc, so on a different Mac use right-click → Open the first time.

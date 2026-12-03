@@ -101,7 +101,8 @@ enum UISmokeTest {
         // A fake light sensor; it reads bright, and input is recent, so nothing is ever triggered.
         let darkGuard = DarkLidGuard(defaults: timerDefaults, lux: { 100 }, idleSeconds: { 0 }, displayKeptOnBy: { [] })
         let delegate = AppDelegate(launchAtLogin: LaunchAtLogin(service: fakeLogin), sleepTimer: sleepTimer,
-                                   lidGuard: lidGuard, idleGuard: idleGuard, darkGuard: darkGuard)
+                                   lidGuard: lidGuard, idleGuard: idleGuard, darkGuard: darkGuard,
+                                   sleepHook: nil)
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         let menu = delegate.statusMenuForTesting
         check(menu?.items.map { $0.title } == ["Custom Commands…", "Sleep", "Sleep Timer", "", "Sleep When Lid Closes", "Sleep When Idle", "Launch at Login", "", "Quit Sleep Mac"],

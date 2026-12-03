@@ -43,6 +43,7 @@ Sources/SleepMacCore/   pure logic, no AppKit, unit-tested
   Log.swift               os.Logger channels (subsystem com.sleepmac.app)
   LidWatcher.swift        IOKit lid state + change notifications; LidSleepGuard (the 20 s rule)
   LidSleepMode.swift      Off / Lid Sensor / Light Sensor choice, keeps the two guards exclusive
+  SystemSleepHook.swift   IOKit will-sleep hook (holds the sleep back) + PreSleepCommands
   SleepSchedule.swift     timer rules (decide, nextOccurrence, describe), SleepCountdown, SleepTimer
 Sources/SleepMac/       AppKit UI
   main.swift              entry point + developer flags (--dry-run, --ui-smoke-test)
@@ -87,6 +88,15 @@ Order of steps, defaults first, then custom commands in the order they were adde
 5. Custom commands.
 6. Wait 1.5 s, re-scan. If a CLI blocker remains, `disablesleep` is still on, or a custom command failed, show "Sleep Anyway / Cancel". Failures of default commands are silent on purpose (no simulator running is not a problem).
 7. `pmset sleepnow`. It returns a few seconds before the Mac is actually asleep, so the app stays busy ("Preparing to sleep…", every trigger ignored) until the next wake, or for at most 30 s if the Mac never goes to sleep. Without that, a lid, light, idle or timer trigger in that gap would start Sleep a second time.
+
+### Custom commands when macOS sleeps on its own
+
+- When macOS sleeps by itself (lid closed, idle sleep, Apple menu ▸ Sleep) the Sleep flow above does not run. `SystemSleepHook` registers with `IORegisterForSystemPower`; on `kIOMessageSystemWillSleep` the app runs the custom commands and only then calls `IOAllowPowerChange` (macOS waits at most 30 s). `kIOMessageCanSystemSleep` is always allowed at once.
+- Only custom shell commands **without** "run as administrator" run there (`PreSleepCommands.eligible`): nobody may be at the Mac to type a password. Defaults are skipped: the Mac is already going to sleep.
+- All of them share a 15 s budget (`PreSleepCommands.budget`); a command that no longer fits is skipped and logged.
+- Skipped while the app's own Sleep is in progress (`isBusy`), because that flow already ran every command.
+- It also fires before the Mac goes back to sleep after a DarkWake, so custom commands must be safe to run repeatedly (e.g. `pkill … || true`).
+- `--ui-smoke-test` passes `sleepHook: nil`, so a test never hooks into the real system sleep or runs the user's commands.
 
 ### Sleep timer
 
