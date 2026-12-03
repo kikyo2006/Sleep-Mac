@@ -95,7 +95,7 @@ Order of steps, defaults first, then custom commands in the order they were adde
 - Only custom shell commands **without** "run as administrator" run there (`PreSleepCommands.eligible`): nobody may be at the Mac to type a password. Defaults are skipped: the Mac is already going to sleep.
 - All of them share a 15 s budget (`PreSleepCommands.budget`); a command that no longer fits is skipped and logged.
 - Skipped while the app's own Sleep is in progress (`isBusy`), because that flow already ran every command.
-- It also fires before the Mac goes back to sleep after a DarkWake, so custom commands must be safe to run repeatedly (e.g. `pkill … || true`).
+- It does **not** fire when the Mac goes back to sleep after a maintenance DarkWake (`Maintenance Sleep`): apps are not notified then. Seen on 2026-12-02/03: one run at lid close, none during ~15 DarkWakes overnight. A command can still run with nothing left to stop (e.g. the lid closed again later), so `pkill` exiting 1 is normal and harmless.
 - `--ui-smoke-test` passes `sleepHook: nil`, so a test never hooks into the real system sleep or runs the user's commands.
 
 ### Sleep timer
